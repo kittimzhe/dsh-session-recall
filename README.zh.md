@@ -58,6 +58,22 @@ recall "resume template font"
 /eval --id session-ca62e005-4274-477b-bd56-9d9508edb040         ← dsh-session-eval
 ```
 
+## 内置 skill（v0.10）
+
+安装本插件同时会注册一个嵌入式 **`session-retrospective`** skill——recall → `/transcript` → `/eval` 这条链不再需要用户手工拼。当用户指向过去的会话（"上次那个 bug 怎么修的？"、"给上周的会话出份证据"、"agent 最近变好了吗"），skill 会教模型自动走完三步。
+
+它教的内容：
+
+1. **定位**（`recall`，本插件）——把用户的措辞变成查询词；默认 cwd 范围，用户明确要全机才用 `all_projects`；用 `since_days` / `tools` / `errors_only` 收窄；从每条命中读 `sessionId` / `artifactPath` / `reportFreshness`（报告过期先刷新再引用）。
+2. **证据**（`/transcript`，dsh-session-export）——`/transcript --id <sessionId>`；`--query` 收窄、`--mask` 脱敏、`--jsonl` 供机器消费；模型侧等价物是 `transcript_export` 工具；报告未过期且只要引用时，直接用命中的 `artifactPath`。
+3. **度量**（`/eval`，dsh-session-eval）——`/eval --id <sessionId>`；`--attach` 把等级卡写在报告旁边；回归看 `/eval-baseline compare`；趋势看 `/eval-history`；这些命令面向用户，所以模型把确切命令交给用户执行。
+
+某个命令不存在即对应插件未装——模型会明确告知缺什么、用剩下的步骤继续；引用会话内容时永远给出报告路径 + `sessionId`，不做无出处转述。
+
+**环境要求**：宿主需提供 skill 注册表（`ctx.skills`，由 dsh-base 经 `@deepseek-ai/dsh-skill` 提供）。没有注册表的宿主（DSH 0.1.5）照常装载本插件——注册被静默跳过，`recall` 不受影响。`@deepseek-ai/dsh-skill` 刻意**不是**依赖项：接缝在源码里自声明（[`src/skill.ts`](src/skill.ts)），与搜索缝的 `RecallQueryEngine` 同一套做法。
+
+**如何看到它**：skill 出现在模型的 skill 目录里（`skill` 工具可按名加载），也支持用户直接调用——在输入框输入 `/session-retrospective` 即可注入同样的指令。
+
 ## 贡献
 
 - **本地开发**：`npm ci && npm run typecheck && npm test && npm run bundle`（Node 20 或 22）。

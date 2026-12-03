@@ -6,11 +6,18 @@
  * the trusted `ctx.sessionQuery` seam can see — past and current, any
  * persistence backend. The bundle patch also turns the shipped opt-in FTS
  * index on and points it at a persistent on-disk database.
+ *
+ * Hosts with a skill registry (`ctx.skills`, provided by dsh-base through
+ * `@deepseek-ai/dsh-skill`) additionally get the embedded
+ * `session-retrospective` skill, which teaches the model to walk the
+ * recall → /transcript → /eval chain unprompted. Registration is optional and
+ * defensive: hosts without the seam (DSH 0.1.5) load the plugin unchanged.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { RecallConfig } from './config.ts'
 import { createRecallTool, type RecallApprovalVerdict, type RecallApprover } from './tool.ts'
+import { mountRetrospectiveSkill } from './skill.ts'
 
 export const name = 'session-recall'
 export const inject = ['tools', 'sessionQuery']
@@ -28,6 +35,8 @@ export type { RawScanOptions, RawScanResult } from './resilient.ts'
 export { clamp, id8, formatDate, hasCJK, normalizeQuery, firstLineClipped, snippetAround } from './util.ts'
 export { redactText, normalizeRedactionMode, REDACTION_MODES } from './redact.ts'
 export type { RedactionMode } from './redact.ts'
+export { RETROSPECTIVE_SKILL, registerRetrospectiveSkill, mountRetrospectiveSkill } from './skill.ts'
+export type { SkillRegistrationInput, SkillsSeam } from './skill.ts'
 
 /** The slice of `@deepseek-ai/dsh-user-approval` the plugin consumes, structural for wiring. */
 interface ApprovalLike {
@@ -54,11 +63,19 @@ function makeApprover(ctx: Context): RecallApprover | undefined {
   }
 }
 
-/** Plugin entry: mount the `recall` tool on the global tool registry. */
+/**
+ * Plugin entry: mount the `recall` tool on the global tool registry, then
+ * register the embedded `session-retrospective` skill when the host exposes
+ * the optional skills seam. The skill registration never fails plugin
+ * loading; its disposer is yielded after the tool's so teardown unwinds in
+ * reverse registration order.
+ */
 export function apply(ctx: Context, config?: RecallConfig): void {
   ctx.effect(
     function* () {
       yield ctx.tools.register(createRecallTool(config, ctx.sessionQuery, makeApprover(ctx)))
+      const disposeSkill = mountRetrospectiveSkill(ctx)
+      if (disposeSkill != null) yield disposeSkill
     },
     'session-recall lifecycle',
   )

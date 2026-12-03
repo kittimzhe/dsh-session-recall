@@ -58,6 +58,22 @@ recall "resume template font"
 /eval --id session-ca62e005-4274-477b-bd56-9d9508edb040         ← dsh-session-eval
 ```
 
+## Built-in skill (v0.10)
+
+Installing this plugin also ships an embedded **`session-retrospective`** skill — the recall → `/transcript` → `/eval` chain no longer has to be assembled by hand. When the user points at past sessions ("how did we fix that bug last time?", "give me evidence for last week's session", "has the agent gotten better recently?"), the skill teaches the model to walk all three steps unprompted.
+
+What it teaches:
+
+1. **Locate** (`recall`, this plugin) — turn the user's phrasing into a query, stay cwd-scoped unless the user asks for the whole machine, narrow with `since_days` / `tools` / `errors_only`, and read `sessionId` / `artifactPath` / `reportFreshness` off every hit (a stale report gets refreshed before it is cited).
+2. **Evidence** (`/transcript`, dsh-session-export) — `/transcript --id <sessionId>`, narrowed with `--query`, redacted with `--mask`, machine-readable with `--jsonl`; the model-facing path is the `transcript_export` tool; a fresh report and a citation-only request use the hit's `artifactPath` directly.
+3. **Measure** (`/eval`, dsh-session-eval) — `/eval --id <sessionId>`, `--attach` to write the grade card beside the report, `/eval-baseline compare` for regressions, `/eval-history` for trends; these commands are user-facing, so the model hands over the exact command.
+
+A missing command means its plugin is not installed — the model says exactly what is missing and continues with the steps that remain, and every citation of session content carries the report path plus the `sessionId` (never an unsourced paraphrase).
+
+**Requirements**: the host must expose a skill registry (`ctx.skills`, provided by dsh-base through `@deepseek-ai/dsh-skill`). Hosts without one (DSH 0.1.5) keep loading the plugin unchanged — registration is skipped silently and `recall` is unaffected. `@deepseek-ai/dsh-skill` is deliberately **not** a dependency: the seam is self-declared in the source ([`src/skill.ts`](src/skill.ts)), like `RecallQueryEngine` for the search seam.
+
+**How to see it**: the skill shows up in the model's skill catalog (the `skill` tool loads it by name), and it is user-invocable — type `/session-retrospective` in the input to inject the same instructions directly.
+
 ## Contributing
 
 - **Local dev**: `npm ci && npm run typecheck && npm test && npm run bundle` (Node 20 or 22).
