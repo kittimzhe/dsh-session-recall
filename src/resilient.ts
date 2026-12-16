@@ -215,9 +215,44 @@ function listSessionDirs(root: string): SessionCandidate[] {
   return out
 }
 
+/**
+ * Persisted session log names, newest format first.
+ *
+ * DSH 0.3.x writes `session.v4.jsonl.zstd`; older releases wrote
+ * `session.jsonl.zstd` or a plain `session.jsonl`. Hard-coding only the legacy
+ * pair makes every session of a newer writer invisible to the degraded scan —
+ * the whole store reads as "scanned 0 of N". Unknown future variants (v5, ...)
+ * are still picked up by listing the session dir, so a writer rename can only
+ * reorder candidates, never zero the scan.
+ */
+export const SESSION_LOG_NAMES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'session.jsonl.zstd', 'session.jsonl'] as const
+const SESSION_LOG_RE = /^session(?:\.[\w-]+)?\.jsonl(?:\.zstd)?$/
+
+/**
+ * Candidate log file names inside one session dir, with the files that
+ * actually exist first (ordered by preference). Falls back to the full known
+ * list when the dir is unreadable, so callers keep their "try and skip on
+ * ENOENT" behaviour.
+ */
+export function sessionLogCandidates(dir: string): string[] {
+  let found: string[]
+  try {
+    found = readdirSync(dir)
+  } catch {
+    return [...SESSION_LOG_NAMES]
+  }
+  const present = found.filter((name) => SESSION_LOG_RE.test(name))
+  if (present.length === 0) return [...SESSION_LOG_NAMES]
+  const ordered: string[] = []
+  for (const name of SESSION_LOG_NAMES) if (present.includes(name)) ordered.push(name)
+  // Unknown-but-matching names (a newer writer, a future suffix) go last.
+  for (const name of present) if (!ordered.includes(name)) ordered.push(name)
+  return ordered
+}
+
 /** Decompress one session log fully. Plain `.jsonl` is read as-is; `.zstd` via fzstd. */
 async function readSessionLog(dir: string): Promise<Buffer | null> {
-  for (const name of ['session.jsonl.zstd', 'session.jsonl']) {
+  for (const name of sessionLogCandidates(dir)) {
     let bytes: Buffer
     try {
       bytes = readFileSync(join(dir, name))
@@ -255,7 +290,7 @@ async function readSessionHeaderStreaming(dir: string): Promise<SessionHeader | 
       cwd: typeof header['cwd'] === 'string' ? header['cwd'] : null,
     }
   }
-  for (const name of ['session.jsonl.zstd', 'session.jsonl']) {
+  for (const name of sessionLogCandidates(dir)) {
     const path = join(dir, name)
     let fd: number
     try {
@@ -307,7 +342,7 @@ async function readSessionHeaderStreaming(dir: string): Promise<SessionHeader | 
 
 /** The persisted log file of a session dir: path + compressed size, or null when none exists. */
 function sessionLogPath(dir: string): { path: string, size: number } | null {
-  for (const name of ['session.jsonl.zstd', 'session.jsonl']) {
+  for (const name of sessionLogCandidates(dir)) {
     try {
       const path = join(dir, name)
       return { path, size: statSync(path).size }
