@@ -1,3 +1,11 @@
+## 0.10.1 — 2026-12-17
+
+DSH 0.3.0-rc compatibility, and degraded raw-scan learns the v4 session log name.
+
+- **Compatibility with the DSH 0.3.0-rc train.** Peer ranges for `@deepseek-ai/dsh-agent`, `@deepseek-ai/dsh-llm`, `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-session-query`, and `@deepseek-ai/dsh-tools` gain `>=0.3.0-rc.1` (the explicit prerelease bound, since semver tuple rules ignore `0.3.x` ranges for prereleases). `@deepseek-ai/cordis` `^4.0.2` already covers the 4.2.x runtime.
+- **Raw-scan resolves session log names from the directory** (PR #10 by @jashakon7). DSH 0.3.x writes `session.v4.jsonl.zstd`; the degraded scanner hard-coded only `session.jsonl(.zstd)`, so with the index unavailable every session counted as "no log" (`scanned 0 of N`). `sessionLogCandidates(dir)` lists the session dir, puts the known names first (`session.v4.jsonl.zstd`, `session.v4.jsonl`, `session.jsonl.zstd`, `session.jsonl`) and appends unknown-but-matching `session.*.jsonl(.zstd)` files last, so a future writer rename can only reorder candidates, never zero the scan. All three raw-scan entry points use it (full read, streaming header read, log path lookup); `test/log-names.test.ts` pins the cases.
+- 192 tests, including the new v4 log-name cases.
+
 ## 0.10.0 — 2026-12-03
 
 Embedded `session-retrospective` skill: the recall → /transcript → /eval chain becomes something the model walks on its own instead of something the user assembles by hand.
