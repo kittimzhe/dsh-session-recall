@@ -26,6 +26,8 @@ The tool surfaces the best-matching event per session — each hit carries the s
 
 ## The session toolchain
 
+> Using the toolchain? A ⭐ on the flagship [`dsh-session-export`](https://github.com/kittimzhe/dsh-session-export) helps other DSH users find it.
+
 | Plugin | Layer | Answers |
 |---|---|---|
 | [`dsh-session-export`](https://www.npmjs.com/package/dsh-session-export) | Evidence | "What exactly happened in this session?" |
