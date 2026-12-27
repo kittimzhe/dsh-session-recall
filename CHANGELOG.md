@@ -1,3 +1,10 @@
+## 0.10.2 — 2026-12-27
+
+DSH 0.4.0-rc compatibility.
+
+- **Compatibility with the DSH 0.4.0-rc train.** Peer ranges for `@deepseek-ai/dsh-agent`, `@deepseek-ai/dsh-llm`, `@deepseek-ai/dsh-session`, `@deepseek-ai/dsh-session-query`, and `@deepseek-ai/dsh-tools` gain `>=0.4.0-rc.1` (the explicit prerelease bound; semver tuple rules ignore 0.4.x prereleases otherwise). `@deepseek-ai/cordis` `^4.0.2` already covers the 4.3.x runtime shipped with 0.4.0-rc.1.
+- Verified against 0.4.0-rc.1: `SESSION_FORMAT_VERSION` stays 4 and the persistence layer still writes `session.v4.jsonl(.zstd)` (the raw-scan path is unaffected); dsh-base still mounts the `session-query-sqlite` row and that backend still implements `searchSessions`/`searchEvents`, so the bundle patch and the `recall` search keep working. 0.4.0 moves the sidebar/model search to the new `ctx.sessionSearch` (`session-search-sqlite`), a separate service that does not remove the `ctx.sessionQuery` search methods this plugin uses. No code changes.
+
 ## 0.10.1 — 2026-12-17
 
 DSH 0.3.0-rc compatibility, and degraded raw-scan learns the v4 session log name.
